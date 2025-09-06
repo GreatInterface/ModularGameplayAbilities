@@ -5,11 +5,11 @@
 #include "ModularGameplayAbilitiesLogChannels.h"
 #include "Animation/GameplayTagsAnimInstance.h"
 #include "DataAsset/ModularAbilityData.h"
-#include "DataAsset/ModularAssetManager.h"
 #include "GameplayAbilities/ModularGameplayAbility.h"
 #include "Engine/World.h"
 #include "GameFramework/Pawn.h"
 #include "GameplayAbilities/ModularGlobalAbilitySystem.h"
+#include "GameplayFramework/System/ModularAssetManager.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModularAbilitySystemComponent)
 
@@ -90,8 +90,8 @@ void UModularAbilitySystemComponent::TryActivateAbilitiesOnSpawn()
 	ABILITYLIST_SCOPE_LOCK();
 	for (const FGameplayAbilitySpec& AbilitySpec : ActivatableAbilities.Items)
 	{
-		for (TArray<UGameplayAbility*> Instances = AbilitySpec.GetAbilityInstances();
-					UGameplayAbility* AbilityInstance : Instances)
+		TArray<UGameplayAbility*> Instances = AbilitySpec.GetAbilityInstances();
+		for (UGameplayAbility* AbilityInstance : Instances)
 		{
 			if (UModularGameplayAbility* ModularAbilityInstance = Cast<UModularGameplayAbility>(AbilityInstance))
 			{
@@ -167,16 +167,13 @@ void UModularAbilitySystemComponent::AbilitySpecInputPressed(FGameplayAbilitySpe
 	// Use replicated events instead so that the WaitInputPress ability task works.
 	if (Spec.IsActive())
 	{
-		for (UGameplayAbility* AbilityInstance : Spec.GetAbilityInstances())
-		{
-			// Access activation info from the instance
-			if (UModularGameplayAbility* ModularAbilityInstance = Cast<UModularGameplayAbility>(AbilityInstance))
-			{
-				// Invoke the InputPressed event. This is not replicated here.
-				// If someone is listening, they may replicate the InputPressed event to the server.
-				InvokeReplicatedEvent(EAbilityGenericReplicatedEvent::InputPressed, Spec.Handle, ModularAbilityInstance->GetCurrentActivationInfo().GetActivationPredictionKey());
-			}
-		}
+PRAGMA_DISABLE_DEPRECATION_WARNINGS
+		const UGameplayAbility* Instance = Spec.GetPrimaryInstance();
+		FPredictionKey OriginalPredictionKey = Instance ? Instance->GetCurrentActivationInfo().GetActivationPredictionKey() : Spec.ActivationInfo.GetActivationPredictionKey();
+PRAGMA_ENABLE_DEPRECATION_WARNINGS
+
+		// Invoke the InputPressed event. This is not replicated here. If someone is listening, they may replicate the InputPressed event to the server.
+		InvokeReplicatedEvent(EAbilityGenericReplicatedEvent::InputPressed, Spec.Handle, OriginalPredictionKey);
 	}
 }
 
@@ -188,18 +185,16 @@ void UModularAbilitySystemComponent::AbilitySpecInputReleased(FGameplayAbilitySp
 	// Use replicated events instead so that the WaitInputRelease ability task works.
 	if (Spec.IsActive())
 	{
-		for (UGameplayAbility* AbilityInstance : Spec.GetAbilityInstances())
-		{
-			// Access activation info from the instance
-			if (UModularGameplayAbility* ModularAbilityInstance = Cast<UModularGameplayAbility>(AbilityInstance))
-			{
-				// Invoke the InputReleased event. This is not replicated here.
-				// If someone is listening, they may replicate the InputReleased event to the server.
-				InvokeReplicatedEvent(EAbilityGenericReplicatedEvent::InputReleased, Spec.Handle,ModularAbilityInstance->GetCurrentActivationInfo().GetActivationPredictionKey());
-			}
-		}
+PRAGMA_DISABLE_DEPRECATION_WARNINGS
+		const UGameplayAbility* Instance = Spec.GetPrimaryInstance();
+		FPredictionKey OriginalPredictionKey = Instance ? Instance->GetCurrentActivationInfo().GetActivationPredictionKey() : Spec.ActivationInfo.GetActivationPredictionKey();
+PRAGMA_ENABLE_DEPRECATION_WARNINGS
+
+		// Invoke the InputReleased event. This is not replicated here. If someone is listening, they may replicate the InputReleased event to the server.
+		InvokeReplicatedEvent(EAbilityGenericReplicatedEvent::InputReleased, Spec.Handle, OriginalPredictionKey);
 	}
 }
+
 
 void UModularAbilitySystemComponent::AbilityInputTagPressed(const FGameplayTag& InputTag)
 {

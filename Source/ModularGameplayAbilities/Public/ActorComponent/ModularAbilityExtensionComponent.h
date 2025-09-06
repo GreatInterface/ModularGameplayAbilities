@@ -1,5 +1,7 @@
 ﻿#pragma once
 #include "ModularAbilitySystemComponent.h"
+#include "Components/GameFrameworkInitStateInterface.h"
+#include "Components/PawnComponent.h"
 
 #include "ModularAbilityExtensionComponent.generated.h"
 
@@ -35,12 +37,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "AbilitySystem|Pawn")
 	UModularAbilitySystemComponent* GetModularAbilitySystemComponent() const { return AbilitySystemComponent; }
 
+	void AddAdditionalInputConfig(const UModularInputConfig* InputConfig);
+	void RemoveAdditionalInputConfig(const UModularInputConfig* InputConfig);
+	
 	void HandleControllerChanged();
 	void InitializePlayerInput(UInputComponent* PlayerInputComponent);
 	void InputActionMapping(UInputComponent* PlayerInputComponent, const APawn* Pawn);
 	void Input_AbilityInputTagPressed(FGameplayTag InputTag);
 	void Input_AbilityInputTagReleased(FGameplayTag InputTag);
-
+	
 	/**
 	 * @ingroup IGameFrameworkInitStateInterface
 	 * @{
@@ -51,17 +56,14 @@ public:
 	virtual void HandleChangeInitState(UGameFrameworkComponentManager* Manager, FGameplayTag CurrentState, FGameplayTag DesiredState) override;
 	virtual void OnActorInitStateChanged(const FActorInitStateChangedParams& Params) override;
 	virtual void CheckDefaultInitialization() override;
-
+	
 	static const FName NAME_ActorFeatureName;
-	/**
-	 * @}
-	 */
 
 protected:
 	virtual void OnRegister() override;
 	virtual void BeginPlay() override;
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
-
+	
 	/**
 	 * Pointer to the ability system component that is cached for convenience.
 	 *

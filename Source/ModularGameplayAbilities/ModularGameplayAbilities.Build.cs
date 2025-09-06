@@ -16,6 +16,7 @@ public class ModularGameplayAbilities : ModuleRules
 		
 		PrivateIncludePaths.AddRange(
 			new string[] {
+				 
 			}
 			);
 			
@@ -26,9 +27,9 @@ public class ModularGameplayAbilities : ModuleRules
 				"Core",
 				"GameFeatures",
 				"GameplayAbilities",
-				"ModalCamera",
 				"ModularGameplay",
-				"ModularGameplayExperiences"
+				"ModularGameplayActors",
+				"ModularExperienceGameplay",				
 			}
 			);
 			
@@ -37,18 +38,17 @@ public class ModularGameplayAbilities : ModuleRules
 			new string[]
 			{
 				"CoreUObject",
+				"CommonGame",
 				"DeveloperSettings",
 				"Engine",
 				"EnhancedInput",
 				"GameplayMessageRuntime",
 				"GameplayTags",
 				"GameplayTasks",
-				"ModularGameplayActors",
-				"ModularGameplayData",
-				"ModularGameplayExperiences",
 				"NetCore",
 				"Slate",
 				"SlateCore",
+				"UMG"
 			}
 			);
 		

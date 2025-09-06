@@ -5,12 +5,11 @@
 #include "AbilitySystemBlueprintLibrary.h"
 #include "AbilitySystemGlobals.h"
 #include "AbilitySystemLog.h"
-#include "ModalCameraComponent.h"
 #include "ModularAbilitySimpleFailureMessage.h"
 #include "ModularAbilityTags.h"
 #include "ModularGameplayAbilitiesLogChannels.h"
-#include "Actor/ModularExperienceCharacter.h"
 #include "ActorComponent/ModularAbilitySystemComponent.h"
+#include "Camera/ModalCameraComponent.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
 #include "GameplayAbilities/ModularAbilityCost.h"
 
@@ -89,9 +88,9 @@ AModularCharacter* UModularGameplayAbility::GetModularCharacterFromActorInfo() c
 	return (CurrentActorInfo ? Cast<AModularCharacter>(CurrentActorInfo->AvatarActor.Get()) : nullptr);
 }
 
-UModularPawnComponent* UModularGameplayAbility::GetHeroComponentFromActorInfo() const
+UModularPawnExtensionComponent* UModularGameplayAbility::GetHeroComponentFromActorInfo() const
 {
-	return (CurrentActorInfo ? UModularPawnComponent::FindModularPawnComponent(CurrentActorInfo->AvatarActor.Get()) : nullptr);
+	return (CurrentActorInfo ? UModularPawnExtensionComponent::FindModularPawnComponent(CurrentActorInfo->AvatarActor.Get()) : nullptr);
 }
 
 void UModularGameplayAbility::NativeOnAbilityFailedToActivate(const FGameplayTagContainer& FailedReason) const

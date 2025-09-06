@@ -3,17 +3,18 @@
 #include "ActorComponent/ModularAbilityExtensionComponent.h"
 
 #include "AbilitySystemInterface.h"
+#include "EnhancedInputSubsystems.h"
+#include "ModularAbilityPlayerState.h"
 #include "ModularAbilityTags.h"
 #include "ModularGameplayAbilitiesLogChannels.h"
-#include "ModularGameplayTags.h"
 #include "ModularPlayerState.h"
-#include "Actor/ModularExperienceCharacter.h"
 #include "ActorComponent/ModularAbilitySystemComponent.h"
-#include "ActorComponent/ModularInputComponent.h"
-#include "ActorComponent/ModularInputConfigComponent.h"
 #include "Components/GameFrameworkComponentManager.h"
 #include "DataAsset/IAbilityPawnDataInterface.h"
+#include "GameplayFramework/Input/ModularEnhancedInputComponent.h"
+#include "GameplayFramework/PawnComponent/ModularInputExtensionComponent.h"
 #include "Misc/UObjectToken.h"
+#include "ModularExperienceGameplay/ModularGameplayTags.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModularAbilityExtensionComponent)
 
@@ -46,7 +47,7 @@ void UModularAbilityExtensionComponent::InitializeAbilitySystem(UModularAbilityS
 		UninitializeAbilitySystem();
 	}
 
-	AModularExperienceCharacter* Pawn = GetPawnChecked<AModularExperienceCharacter>();
+	auto* Pawn = GetPawnChecked<APawn>();
 	const AActor* ExistingAvatar = InASC->GetAvatarActor();
 
 	UE_LOG(LogModularGameplayAbilities, Verbose, TEXT("Setting up ASC [%s] on pawn [%s] owner [%s], existing [%s] "), *GetNameSafe(InASC), *GetNameSafe(Pawn), *GetNameSafe(InOwnerActor), *GetNameSafe(ExistingAvatar));
@@ -54,11 +55,7 @@ void UModularAbilityExtensionComponent::InitializeAbilitySystem(UModularAbilityS
 	if ((ExistingAvatar != nullptr) && (ExistingAvatar != Pawn))
 	{
 		UE_LOG(LogModularGameplayAbilities, Log, TEXT("Existing avatar (authority=%d)"), ExistingAvatar->HasAuthority() ? 1 : 0);
-
-		// There is already a pawn acting as the ASC's avatar, so we need to kick it out
-		// This can happen on clients if they're lagged: their new pawn is spawned + possessed before the dead one is removed
-		ensure(!ExistingAvatar->HasAuthority());
-
+		
 		if (UModularAbilityExtensionComponent* OtherExtensionComponent = ExistingAvatar->FindComponentByClass<UModularAbilityExtensionComponent>())
 		{
 			OtherExtensionComponent->UninitializeAbilitySystem();
@@ -68,11 +65,11 @@ void UModularAbilityExtensionComponent::InitializeAbilitySystem(UModularAbilityS
 	AbilitySystemComponent = InASC;
 	AbilitySystemComponent->InitAbilityActorInfo(InOwnerActor, Pawn);
 
-	const UModularPawnComponent* ModularPawnComponent = Pawn->GetComponentByClass<UModularPawnComponent>();
-	if (const IAbilityPawnDataInterface* PawnData = ModularPawnComponent->GetPawnData<IAbilityPawnDataInterface>();
+	const UModularPawnExtensionComponent* ModularPawnComponent = Pawn->GetComponentByClass<UModularPawnExtensionComponent>();
+	if (const auto* PawnData = ModularPawnComponent->GetPawnData<UModularPawnData>();
 		ensure(PawnData))
 	{
-		InASC->SetTagRelationshipMapping(PawnData->GetTagRelationshipMapping());
+		 // InASC->SetTagRelationshipMapping(PawnData->GetTagRelationshipMapping());
 	}
 
 	OnAbilitySystemInitialized.Broadcast();
@@ -111,6 +108,39 @@ void UModularAbilityExtensionComponent::UninitializeAbilitySystem()
 	AbilitySystemComponent = nullptr;
 }
 
+void UModularAbilityExtensionComponent::AddAdditionalInputConfig(const UModularInputConfig* InputConfig)
+{
+	TArray<uint32> BindHandles;
+
+	const APawn* Pawn = GetPawn<APawn>();
+	if (!Pawn)
+	{
+		return;
+	}
+	
+	const APlayerController* PC = GetController<APlayerController>();
+	check(PC);
+
+	const ULocalPlayer* LP = PC->GetLocalPlayer();
+	check(LP);
+
+	UEnhancedInputLocalPlayerSubsystem* Subsystem = LP->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>();
+	check(Subsystem);
+
+	if (auto* InputConfigComponent = PC->FindComponentByClass<UModularEnhancedInputComponent>();
+		ensureMsgf(InputConfigComponent, TEXT("Unexpected Input Component class! The Gameplay Abilities will not be bound to their inputs. Change the input component to UInputConfigComponent or a subclass of it.")))
+	{
+		// This is where we actually bind and input action to a gameplay tag, which means that Gameplay Ability Blueprints will
+		// be triggered directly by these input actions Triggered events.
+		InputConfigComponent->BindAbilityActions(InputConfig, this, &ThisClass::Input_AbilityInputTagPressed, &ThisClass::Input_AbilityInputTagReleased, /*out*/ BindHandles);
+	}
+}
+
+void UModularAbilityExtensionComponent::RemoveAdditionalInputConfig(const UModularInputConfig* InputConfig)
+{
+	//TODO : 
+}
+
 void UModularAbilityExtensionComponent::HandleControllerChanged()
 {
 	if (AbilitySystemComponent && (AbilitySystemComponent->GetAvatarActor() == GetPawnChecked<APawn>()))
@@ -141,13 +171,16 @@ void UModularAbilityExtensionComponent::InitializePlayerInput(UInputComponent* P
 
 void UModularAbilityExtensionComponent::InputActionMapping(UInputComponent* PlayerInputComponent, const APawn* Pawn)
 {
-	const UModularPawnComponent* PawnExtComp = UModularPawnComponent::FindModularPawnComponent(Pawn);
+	const UModularPawnExtensionComponent* PawnExtComp = UModularPawnExtensionComponent::FindModularPawnComponent(Pawn);
 	if (!PawnExtComp) return;
+	
 	const UModularPawnData* PawnData = PawnExtComp->GetPawnData<UModularPawnData>();
 	if (!PawnData) return;
+	
 	const UModularInputConfig* InputConfig = PawnData->InputConfig;
 	if (!InputConfig) return;
-	if (UModularInputConfigComponent* InputConfigComponent = Cast<UModularInputConfigComponent>(PlayerInputComponent);
+	
+	if (UModularEnhancedInputComponent* InputConfigComponent = Cast<UModularEnhancedInputComponent>(PlayerInputComponent);
 		ensureMsgf(InputConfigComponent, TEXT("Unexpected Input Component class! The Gameplay Abilities will not be bound to their inputs. Change the input component to UInputConfigComponent or a subclass of it.")))
 	{
 		// This is where we actually bind and input action to a gameplay tag, which means that Gameplay Ability Blueprints will
@@ -159,8 +192,7 @@ void UModularAbilityExtensionComponent::InputActionMapping(UInputComponent* Play
 
 void UModularAbilityExtensionComponent::Input_AbilityInputTagPressed(FGameplayTag InputTag)
 {
-	if (const APawn* Pawn = GetPawn<APawn>();
-		!Pawn)
+	if (const APawn* Pawn = GetPawn<APawn>(); !Pawn)
 	{
 		return;
 	}
@@ -192,8 +224,9 @@ bool UModularAbilityExtensionComponent::CanChangeInitState(UGameFrameworkCompone
 	FGameplayTag CurrentState, FGameplayTag DesiredState) const
 {
 	check(Manager);
-
-	AModularExperienceCharacter* Pawn = GetPawnChecked<AModularExperienceCharacter>();
+	
+	auto* Pawn = GetPawnChecked<APawn>();
+	
 	if (!CurrentState.IsValid()
 		&& DesiredState == ModularGameplayTags::InitState_Spawned)
 	{
@@ -228,9 +261,8 @@ bool UModularAbilityExtensionComponent::CanChangeInitState(UGameFrameworkCompone
 		}
 
 		const bool bIsLocallyControlled = Pawn->IsLocallyControlled();
-		const bool bIsBot = Pawn->IsBotControlled();
 
-		if (bIsLocallyControlled && !bIsBot)
+		if (bIsLocallyControlled)
 		{
 			AModularPlayerController* ModularPC = GetController<AModularPlayerController>();
 
@@ -247,9 +279,9 @@ bool UModularAbilityExtensionComponent::CanChangeInitState(UGameFrameworkCompone
 		&& DesiredState == ModularGameplayTags::InitState_DataInitialized)
 	{
 		// Wait for player state ASC and extension component.
-		const IAbilitySystemInterface* ModularPS = Cast<IAbilitySystemInterface>(GetPlayerState<AModularPlayerState>());
+		const IAbilitySystemInterface* ModularPS = Cast<IAbilitySystemInterface>(GetPlayerState<AModularAbilityPlayerState>());
 
-		return ModularPS->GetAbilitySystemComponent() && Manager->HasFeatureReachedInitState(Pawn, UModularPawnComponent::NAME_ActorFeatureName, ModularGameplayTags::InitState_DataInitialized);
+		return ModularPS->GetAbilitySystemComponent() && Manager->HasFeatureReachedInitState(Pawn, UModularPawnExtensionComponent::NAME_ActorFeatureName, ModularGameplayTags::InitState_DataInitialized);
 	}
 	else if (CurrentState == ModularGameplayTags::InitState_DataInitialized
 		&& DesiredState == ModularGameplayTags::InitState_GameplayReady)
@@ -272,13 +304,16 @@ void UModularAbilityExtensionComponent::HandleChangeInitState(UGameFrameworkComp
 		AModularPlayerState* ModularPS = GetPlayerState<AModularPlayerState>();
 		const IAbilitySystemInterface* ModularAbilityPS = Cast<IAbilitySystemInterface>(ModularPS);
 		UAbilitySystemComponent* ModularASC = ModularAbilityPS->GetAbilitySystemComponent();
+		
 		if (!ensure(Pawn && ModularPS && ModularASC))
 		{
 			return;
 		}
+		
 		// The player state holds the persistent data for this player (state that persists across deaths and multiple pawns).
 		// The ability system component and attribute sets live on the player state.
 		InitializeAbilitySystem(Cast<UModularAbilitySystemComponent>(ModularASC), ModularPS);
+		
 		if (Pawn->InputComponent != nullptr)
 		{
 			InitializePlayerInput(Pawn->InputComponent);
@@ -288,7 +323,7 @@ void UModularAbilityExtensionComponent::HandleChangeInitState(UGameFrameworkComp
 
 void UModularAbilityExtensionComponent::OnActorInitStateChanged(const FActorInitStateChangedParams& Params)
 {
-	if (Params.FeatureName == UModularPawnComponent::NAME_ActorFeatureName)
+	if (Params.FeatureName == UModularPawnExtensionComponent::NAME_ActorFeatureName)
 	{
 		if (Params.FeatureState == ModularGameplayTags::InitState_DataInitialized)
 		{
@@ -312,10 +347,6 @@ void UModularAbilityExtensionComponent::CheckDefaultInitialization()
 	// until it gets to gameplay ready.
 	ContinueInitStateChain(StateChain);
 }
-
-/**
- * @}
- */
 
 void UModularAbilityExtensionComponent::OnRegister()
 {
@@ -352,7 +383,7 @@ void UModularAbilityExtensionComponent::BeginPlay()
 	Super::BeginPlay();
 
 	// Listen for when the pawn extension component changes init state
-	BindOnActorInitStateChanged(UModularInputComponent::NAME_ActorFeatureName, FGameplayTag(), false);
+	BindOnActorInitStateChanged(UModularInputExtensionComponent::NAME_ActorFeatureName, FGameplayTag(), false);
 
 	// Notifies that we are done spawning, then try the rest of initialization
 	ensure(TryToChangeInitState(ModularGameplayTags::InitState_Spawned));

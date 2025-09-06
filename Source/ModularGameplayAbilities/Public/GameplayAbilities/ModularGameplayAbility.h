@@ -1,11 +1,12 @@
 ﻿#pragma once
-#include "ModalCameraMode.h"
+
 #include "ModularAbilityCost.h"
 #include "ModularAbilitySourceInterface.h"
 #include "ModularCharacter.h"
 #include "ModularPlayerController.h"
 #include "Abilities/GameplayAbility.h"
-#include "ActorComponent/ModularPawnComponent.h"
+#include "Camera/ModalCameraMode.h"
+#include "GameplayFramework/PawnComponent/ModularPawnExtensionComponent.h"
 
 #include "ModularGameplayAbility.generated.h"
 
@@ -93,7 +94,7 @@ public:
 	AModularCharacter* GetModularCharacterFromActorInfo() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Ability")
-	UModularPawnComponent* GetHeroComponentFromActorInfo() const;
+	UModularPawnExtensionComponent* GetHeroComponentFromActorInfo() const;
 
 	EModularAbilityActivationPolicy GetActivationPolicy() const { return ActivationPolicy; }
 	EModularAbilityActivationGroup GetActivationGroup() const { return ActivationGroup; }

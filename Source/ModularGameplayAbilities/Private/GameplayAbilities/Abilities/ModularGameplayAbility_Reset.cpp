@@ -5,7 +5,7 @@
 #include "ModularAbilityTags.h"
 #include "ActorComponent/ModularAbilitySystemComponent.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
-#include "ModularGameplayTags.h"
+#include "ModularExperienceGameplay/ModularGameplayTags.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModularGameplayAbility_Reset)
 

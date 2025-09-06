@@ -37,6 +37,7 @@ public:
 	//~End of UActorComponent interface
 
 	virtual void InitAbilityActorInfo(AActor* InOwnerActor, AActor* InAvatarActor) override;
+	void TryActivateAbilitiesOnSpawn();
 
 	typedef TFunctionRef<bool(const UModularGameplayAbility* ModularAbility, FGameplayAbilitySpecHandle Handle)> TShouldCancelAbilityFunc;
 	void CancelAbilitiesByFunc(TShouldCancelAbilityFunc ShouldCancelFunc, bool bReplicateCancelAbility);
@@ -70,23 +71,13 @@ public:
 	void GetAdditionalActivationTagRequirements(const FGameplayTagContainer& AbilityTags, FGameplayTagContainer& OutActivationRequired, FGameplayTagContainer& OutActivationBlocked) const;
 
 protected:
-
-	void TryActivateAbilitiesOnSpawn();
-
+	
 	virtual void AbilitySpecInputPressed(FGameplayAbilitySpec& Spec) override;
 	virtual void AbilitySpecInputReleased(FGameplayAbilitySpec& Spec) override;
 
-	virtual void NotifyAbilityActivated(
-		const FGameplayAbilitySpecHandle Handle,
-		UGameplayAbility* Ability) override;
-	virtual void NotifyAbilityFailed(
-		const FGameplayAbilitySpecHandle Handle,
-		UGameplayAbility* Ability,
-		const FGameplayTagContainer& FailureReason) override;
-	virtual void NotifyAbilityEnded(
-		FGameplayAbilitySpecHandle Handle,
-		UGameplayAbility* Ability,
-		bool bWasCancelled) override;
+	virtual void NotifyAbilityActivated(const FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability) override;
+	virtual void NotifyAbilityFailed(const FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability, const FGameplayTagContainer& FailureReason) override;
+	virtual void NotifyAbilityEnded(FGameplayAbilitySpecHandle Handle, UGameplayAbility* Ability, bool bWasCancelled) override;
 	virtual void ApplyAbilityBlockAndCancelTags(
 		const FGameplayTagContainer& AbilityTags,
 		UGameplayAbility* RequestingAbility,

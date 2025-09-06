@@ -1,14 +1,13 @@
 ﻿#pragma once
 
-#include "GameplayTagStack.h"
-#include "ModularPlayerState.h"
+#include "AbilitySystemInterface.h"
 #include "ActorComponent/ModularAbilitySystemComponent.h"
-#include "Player/ModularExperiencePlayerState.h"
+#include "GameplayFramework/Player/ModularExperiencePlayerState.h"
 
 #include "ModularAbilityPlayerState.generated.h"
 
 UCLASS(Config = "Game")
-class MODULARGAMEPLAYABILITIES_API AModularAbilityPlayerState : public AModularExperiencePlayerState
+class MODULARGAMEPLAYABILITIES_API AModularAbilityPlayerState : public AModularExperiencePlayerState, public IAbilitySystemInterface 
 {
 	GENERATED_BODY()
 
@@ -36,6 +35,10 @@ public:
 	bool HasStatTag(FGameplayTag Tag) const;
 
 	void GetLifetimeReplicatedProps(TArray< FLifetimeProperty > & OutLifetimeProps) const;
+
+public:
+	/* Name of the AbilitySystem component. Use this name if you want to use a different class (with ObjectInitializer.SetDefaultSubobjectClass). */
+	static FName AbilitySystemComponentName;
 
 private:
 	// The ability system component sub-object used by player characters.
