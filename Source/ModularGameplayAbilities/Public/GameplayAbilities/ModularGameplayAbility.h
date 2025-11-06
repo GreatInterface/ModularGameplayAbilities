@@ -81,6 +81,8 @@ class MODULARGAMEPLAYABILITIES_API UModularGameplayAbility : public UGameplayAbi
 public:
 	UModularGameplayAbility(const FObjectInitializer& ObjectInitializer = FObjectInitializer::Get());
 
+#pragma region Getter
+	
 	UFUNCTION(BlueprintCallable, Category = "Ability")
 	UModularAbilitySystemComponent* GetModularAbilitySystemComponentFromActorInfo() const;
 
@@ -99,6 +101,8 @@ public:
 	EModularAbilityActivationPolicy GetActivationPolicy() const { return ActivationPolicy; }
 	EModularAbilityActivationGroup GetActivationGroup() const { return ActivationGroup; }
 
+#pragma endregion 
+	
 	void TryActivateAbilityOnSpawn(const FGameplayAbilityActorInfo* ActorInfo, const FGameplayAbilitySpec& Spec) const;
 
 	// Returns true if the requested activation group is a valid transition.

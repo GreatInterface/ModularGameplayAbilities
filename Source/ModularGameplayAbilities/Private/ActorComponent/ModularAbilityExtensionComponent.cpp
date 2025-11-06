@@ -3,6 +3,7 @@
 #include "ActorComponent/ModularAbilityExtensionComponent.h"
 
 #include "AbilitySystemInterface.h"
+#include "AIController.h"
 #include "EnhancedInputSubsystems.h"
 #include "ModularAbilityPlayerState.h"
 #include "ModularAbilityTags.h"
@@ -61,13 +62,17 @@ void UModularAbilityExtensionComponent::InitializeAbilitySystem(UModularAbilityS
 			OtherExtensionComponent->UninitializeAbilitySystem();
 		}
 	}
-
+	
 	AbilitySystemComponent = InASC;
+
+	PreInitAbilityActorInfo(InOwnerActor, Pawn);
 	AbilitySystemComponent->InitAbilityActorInfo(InOwnerActor, Pawn);
 
+	bool bUsePlayerState = InOwnerActor != Pawn;
+	
 	const UModularPawnExtensionComponent* ModularPawnComponent = Pawn->GetComponentByClass<UModularPawnExtensionComponent>();
 	if (const auto* PawnData = ModularPawnComponent->GetPawnData<UModularPawnData>();
-		ensure(PawnData))
+		bUsePlayerState && ensure(PawnData))
 	{
 		 // InASC->SetTagRelationshipMapping(PawnData->GetTagRelationshipMapping());
 	}
@@ -106,6 +111,33 @@ void UModularAbilityExtensionComponent::UninitializeAbilitySystem()
 	}
 
 	AbilitySystemComponent = nullptr;
+}
+
+void UModularAbilityExtensionComponent::PreInitAbilityActorInfo(AActor* InOwnerActor,
+	AActor* InAvatarActor)
+{
+	
+}
+
+void UModularAbilityExtensionComponent::OnAbilitySystemInitialized_RegisterAndCall(FSimpleMulticastDelegate::FDelegate Delegate)
+{
+	if (!OnAbilitySystemInitialized.IsBoundToObject(Delegate.GetUObject()))
+	{
+		OnAbilitySystemInitialized.Add(Delegate);
+	}
+
+	if (AbilitySystemComponent)
+	{
+		Delegate.Execute();
+	}
+}
+
+void UModularAbilityExtensionComponent::OnAbilitySystemUninitialized_Register(FSimpleMulticastDelegate::FDelegate Delegate)
+{
+	if (!OnAbilitySystemUninitialized.IsBoundToObject(Delegate.GetUObject()))
+	{
+		OnAbilitySystemUninitialized.Add(Delegate);
+	}
 }
 
 void UModularAbilityExtensionComponent::AddAdditionalInputConfig(const UModularInputConfig* InputConfig)
@@ -204,8 +236,7 @@ void UModularAbilityExtensionComponent::Input_AbilityInputTagPressed(FGameplayTa
 
 void UModularAbilityExtensionComponent::Input_AbilityInputTagReleased(FGameplayTag InputTag)
 {
-	if (const APawn* Pawn = GetPawn<APawn>();
-		!Pawn)
+	if (const APawn* Pawn = GetPawn<APawn>(); Pawn == nullptr)
 	{
 		return;
 	}
@@ -239,30 +270,28 @@ bool UModularAbilityExtensionComponent::CanChangeInitState(UGameFrameworkCompone
 	if (CurrentState == ModularGameplayTags::InitState_Spawned
 		&& DesiredState == ModularGameplayTags::InitState_DataAvailable)
 	{
+
+		AController* Controller = GetController<AController>();
+
+		const bool bIsLocallyControlled = Pawn->IsLocallyControlled();
+		const bool bIsBot = Cast<AAIController>(Controller) != nullptr;
+
 		// The player state is required.
-		if (!GetPlayerState<AModularPlayerState>())
+		if (!bIsBot && !GetPlayerState<AModularPlayerState>())
+		{
+			return false;
+		}
+		
+		const bool bHasControllerPairedWithPS = (Controller != nullptr) && \
+			(Controller->PlayerState != nullptr) && \
+			(Controller->PlayerState->GetOwner() == Controller);
+
+		if (!bIsBot && !bHasControllerPairedWithPS)
 		{
 			return false;
 		}
 
-		// If we're authority or autonomous, we need to wait for a controller with registered ownership of the player state.
-		if (Pawn->GetLocalRole() != ROLE_SimulatedProxy)
-		{
-			AController* Controller = GetController<AController>();
-
-			const bool bHasControllerPairedWithPS = (Controller != nullptr) && \
-				(Controller->PlayerState != nullptr) && \
-				(Controller->PlayerState->GetOwner() == Controller);
-
-			if (!bHasControllerPairedWithPS)
-			{
-				return false;
-			}
-		}
-
-		const bool bIsLocallyControlled = Pawn->IsLocallyControlled();
-
-		if (bIsLocallyControlled)
+		if (bIsLocallyControlled && !bIsBot)
 		{
 			AModularPlayerController* ModularPC = GetController<AModularPlayerController>();
 
@@ -280,8 +309,14 @@ bool UModularAbilityExtensionComponent::CanChangeInitState(UGameFrameworkCompone
 	{
 		// Wait for player state ASC and extension component.
 		const IAbilitySystemInterface* ModularPS = Cast<IAbilitySystemInterface>(GetPlayerState<AModularAbilityPlayerState>());
+		const IAbilitySystemInterface* ModularPawn = Cast<IAbilitySystemInterface>(GetPawn<APawn>());
 
-		return ModularPS->GetAbilitySystemComponent() && Manager->HasFeatureReachedInitState(Pawn, UModularPawnExtensionComponent::NAME_ActorFeatureName, ModularGameplayTags::InitState_DataInitialized);
+		const bool bAbilityPSReady = ModularPS && ModularPS->GetAbilitySystemComponent();
+		const bool bAbilityPawnReady = ModularPawn && ModularPawn->GetAbilitySystemComponent();
+		const bool bAbilityReady = bAbilityPawnReady || bAbilityPSReady;
+		UE_LOGFMT(LogModularGameplayAbilities, Verbose, "Ability System Component in {0} has {1} ready", GetNameSafe(Pawn), bAbilityReady);
+			
+		return bAbilityReady && Manager->HasFeatureReachedInitState(Pawn, UModularPawnExtensionComponent::NAME_ActorFeatureName, ModularGameplayTags::InitState_DataInitialized);
 	}
 	else if (CurrentState == ModularGameplayTags::InitState_DataInitialized
 		&& DesiredState == ModularGameplayTags::InitState_GameplayReady)
@@ -302,17 +337,25 @@ void UModularAbilityExtensionComponent::HandleChangeInitState(UGameFrameworkComp
 	{
 		const APawn* Pawn = GetPawn<APawn>();
 		AModularPlayerState* ModularPS = GetPlayerState<AModularPlayerState>();
-		const IAbilitySystemInterface* ModularAbilityPS = Cast<IAbilitySystemInterface>(ModularPS);
-		UAbilitySystemComponent* ModularASC = ModularAbilityPS->GetAbilitySystemComponent();
 		
-		if (!ensure(Pawn && ModularPS && ModularASC))
+		if (const IAbilitySystemInterface* ModularAbilityPS = Cast<IAbilitySystemInterface>(ModularPS);
+			Pawn && ModularPS && ModularAbilityPS)
 		{
-			return;
+			auto* ModularASC = ModularAbilityPS ? ModularAbilityPS->GetAbilitySystemComponent() : nullptr;
+			
+			// The player state holds the persistent data for this player (state that persists across deaths and multiple pawns).
+			// The ability system component and attribute sets live on the player state.
+			UE_LOG(LogModularGameplayAbilities, Verbose, TEXT("%s : InitializeAbilitySystem Now in ModularAbilityExtensionComponent Channel is PlayerState"), *GetNameSafe(Pawn));
+			InitializeAbilitySystem(Cast<UModularAbilitySystemComponent>(ModularASC), ModularPS);
 		}
-		
-		// The player state holds the persistent data for this player (state that persists across deaths and multiple pawns).
-		// The ability system component and attribute sets live on the player state.
-		InitializeAbilitySystem(Cast<UModularAbilitySystemComponent>(ModularASC), ModularPS);
+		else
+		{	
+			const IAbilitySystemInterface* ModularAbilityPawn = Cast<IAbilitySystemInterface>(Pawn);
+			auto* ModularASC = ModularAbilityPawn ? ModularAbilityPawn->GetAbilitySystemComponent() : nullptr;
+
+			UE_LOG(LogModularGameplayAbilities, Verbose, TEXT("%s : InitializeAbilitySystem Now in ModularAbilityExtensionComponent Channel is PawnWithAbilities"), *GetNameSafe(Pawn));
+			InitializeAbilitySystem(Cast<UModularAbilitySystemComponent>(ModularASC), const_cast<APawn*>(Pawn));
+		}
 		
 		if (Pawn->InputComponent != nullptr)
 		{

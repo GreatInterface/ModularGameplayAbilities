@@ -12,6 +12,7 @@
 #include "Camera/ModalCameraComponent.h"
 #include "GameFramework/GameplayMessageSubsystem.h"
 #include "GameplayAbilities/ModularAbilityCost.h"
+#include "GameplayAbilities/ModularGameplayEffectContext.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModularGameplayAbility)
 
@@ -272,13 +273,7 @@ FGameplayEffectContextHandle UModularGameplayAbility::MakeEffectContext(const FG
 {
 	FGameplayEffectContextHandle ContextHandle = Super::MakeEffectContext(Handle, ActorInfo);
 
-	FGameplayEffectContext* EffectContext = nullptr;
-	if (FGameplayEffectContext* BaseEffectContext = ContextHandle.Get();
-		(BaseEffectContext != nullptr)
-		&& BaseEffectContext->GetScriptStruct()->IsChildOf(FGameplayEffectContext::StaticStruct()))
-	{
-		EffectContext = BaseEffectContext;
-	}
+	FModularGameplayEffectContext* EffectContext = FModularGameplayEffectContext::ExtractEffectContext(ContextHandle);
 	check(EffectContext);
 
 	check(ActorInfo);

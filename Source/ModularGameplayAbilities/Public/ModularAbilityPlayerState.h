@@ -16,7 +16,11 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Lyra|PlayerState")
 	UModularAbilitySystemComponent* GetModularAbilitySystemComponent() const { return ModularAbilitySystemComponent; }
-	virtual UModularAbilitySystemComponent* GetAbilitySystemComponent() const;
+	virtual UAbilitySystemComponent* GetAbilitySystemComponent() const override;
+
+	virtual void PostInitializeComponents() override;
+
+	virtual void SetPawnData(const UModularPawnData* InPawnData) override;
 
 	// Adds a specified number of stacks to the tag (does nothing if StackCount is below 1).
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "ModularAbility")

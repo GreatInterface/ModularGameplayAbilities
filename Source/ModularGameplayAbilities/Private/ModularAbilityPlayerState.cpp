@@ -1,6 +1,10 @@
 ﻿#include "ModularAbilityPlayerState.h"
 
 #include "ActorComponent/ModularAbilitySystemComponent.h"
+#include "Components/GameFrameworkComponentManager.h"
+#include "DataAsset/ModularAbilityPawnData.h"
+#include "Experience/ModularExperienceComponent.h"
+#include "GameplayAbilities/ModularAbilitySet.h"
 
 #include UE_INLINE_GENERATED_CPP_BY_NAME(ModularAbilityPlayerState)
 
@@ -12,9 +16,53 @@ AModularAbilityPlayerState::AModularAbilityPlayerState(const FObjectInitializer&
 	ModularAbilitySystemComponent = CreateDefaultSubobject<UModularAbilitySystemComponent>(AModularAbilityPlayerState::AbilitySystemComponentName);
 }
 
-UModularAbilitySystemComponent* AModularAbilityPlayerState::GetAbilitySystemComponent() const
+UAbilitySystemComponent* AModularAbilityPlayerState::GetAbilitySystemComponent() const
 {
 	return GetModularAbilitySystemComponent();
+}
+
+void AModularAbilityPlayerState::PostInitializeComponents()
+{
+	check(ModularAbilitySystemComponent);
+	ModularAbilitySystemComponent->InitAbilityActorInfo(this, GetPawn());
+	
+	Super::PostInitializeComponents();
+}
+
+void AModularAbilityPlayerState::SetPawnData(const UModularPawnData* InPawnData)
+{
+	check(InPawnData);
+
+	if (GetLocalRole() != ROLE_Authority)
+	{
+		return;
+	}
+
+	if (PawnData)
+	{
+		UE_LOG(LogTemp, Error,
+			TEXT("Trying to set PawnData [%s] on player state [%s] that already has valid PawnData [%s]."),
+			*GetNameSafe(InPawnData),
+			*GetNameSafe(this),
+			*GetNameSafe(PawnData));
+		return;
+	}
+
+	MARK_PROPERTY_DIRTY_FROM_NAME(ThisClass, PawnData, this);
+	PawnData = InPawnData;
+
+	if (auto* AbilityPawnData = Cast<UModularAbilityPawnData>(PawnData))
+	{
+		for (const UModularAbilitySet* AbilitySet : AbilityPawnData->AbilitySets)
+		{
+			if (AbilitySet)
+			{
+				AbilitySet->GiveToAbilitySystem(ModularAbilitySystemComponent, nullptr, this);
+			}
+		}	
+	}
+	
+	UGameFrameworkComponentManager::SendGameFrameworkComponentExtensionEvent(this, NAME_ModularAbilityReady);
 }
 
 void AModularAbilityPlayerState::GetLifetimeReplicatedProps(TArray< FLifetimeProperty > & OutLifetimeProps) const

@@ -48,7 +48,8 @@ public class ModularGameplayAbilities : ModuleRules
 				"NetCore",
 				"Slate",
 				"SlateCore",
-				"UMG"
+				"UMG",
+				"AIModule"
 			}
 			);
 		
